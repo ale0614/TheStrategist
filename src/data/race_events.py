@@ -41,6 +41,22 @@ def flag_red_flag_laps(laps, track_status, n_laps=2):
 
     return laps
 
+def classify_race_weather(wet_share, wet_threshold=0.3):
+    if wet_share==0:
+        return 'DRY'
+    elif wet_share<wet_threshold:
+        return 'MIXED'
+    else:
+        return 'WET'
+    
+def weather_situations(laps):
+    laps=laps.copy()
+    laps['IsWetLap']= laps['Rainfall']  | laps['Compound'].isin(['INTERMEDIATE', 'WET'])
+    wet_share= laps.groupby(['Season','EventName'])['IsWetLap'].transform('mean')
+    laps['RaceWeather'] = wet_share.apply(classify_race_weather)
+    return laps
+    
+
 if __name__ == "__main__":
     #TEST
     import os

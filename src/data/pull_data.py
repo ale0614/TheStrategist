@@ -18,9 +18,15 @@ def pull_data(season):
     for index, race in schedule.iterrows():
         try:
             session = fastf1.get_session(season, race['EventName'], 'R')
-            session.load(laps=True, telemetry=False, weather=False, messages=False)
+            session.load(laps=True, telemetry=False, weather=True, messages=False)
             laps = pd.DataFrame(session.laps)
             laps=flag_red_flag_laps(laps,session.track_status)
+            
+            weather = session.laps.get_weather_data().reset_index(drop=True)
+            weather = weather.drop(columns=['Time'])
+            weather.loc[weather['TrackTemp'] == 0, 'TrackTemp'] = pd.NA  # sensor glitch
+            laps = pd.concat([laps.reset_index(drop=True), weather], axis=1)
+
             laps['Season'] = season
             laps['EventName'] = race['EventName']
             laps['RoundNumber'] = race['RoundNumber']
