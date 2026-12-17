@@ -1,16 +1,42 @@
 import os
+import sys
 import numpy as np
 import pandas as pd
-import matplotlib.pyplot as plt
 from sklearn.preprocessing import OneHotEncoder
 from sklearn.ensemble import GradientBoostingRegressor
 from sklearn.metrics import mean_absolute_error, mean_squared_error
 from sklearn.compose import ColumnTransformer
 
+pd.set_option('display.max_columns', None)
+pd.set_option('display.width', 200)
+
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, os.path.join(PROJECT_ROOT, 'src'))
+from data.race_events import weather_situations
+
+
+
 clean_laps = pd.read_csv(os.path.join(PROJECT_ROOT, 'data', 'cleaned', 'all_laps_2022_2023_2024.csv'))
+
+print("Laps before weather filter:", len(clean_laps))
+clean_laps = weather_situations(clean_laps)
+print(clean_laps.groupby(['Season', 'EventName'])['RaceWeather'].first().value_counts())
+print(clean_laps[clean_laps['RaceWeather'] != 'DRY']
+    .groupby(['Season', 'EventName'])['IsWetLap'].mean()
+    .sort_values(ascending=False).round(2))
+
+#clean_laps = clean_laps[clean_laps['RaceWeather'] != 'WET']   # drop wet races
+#clean_laps = clean_laps[~clean_laps['IsWetLap']]              # drop wet laps from MIXED races
+clean_laps = clean_laps[clean_laps['RaceWeather'] == 'DRY']
+#clean_laps = clean_laps[~clean_laps['IsWetLap']]   # keep only dry laps
+print("Laps after weather filter:", len(clean_laps))
+
+clean_laps['DriverRaceMedian']= clean_laps.groupby(['Season','EventName', 'Driver'])['LapTimeSeconds'].transform('median')
+clean_laps['RelativeLapTime'] = clean_laps['LapTimeSeconds'] - clean_laps['DriverRaceMedian']
+
 X=clean_laps[['TyreLife', 'LapNumber', 'Stint', 'Compound', 'Driver', 'Location']]
-Y=clean_laps['LapTimeSeconds']
+Y=clean_laps['RelativeLapTime']
+
 
 x_train = X[clean_laps['Season'] != 2024]
 x_test  = X[clean_laps['Season'] == 2024]
@@ -44,6 +70,12 @@ rmse = np.sqrt(mean_squared_error(y_test, pred)) #bigger mistakes
 circuit_avg = y_train.groupby(x_train['Location']).mean()
 baseline_pred = x_test['Location'].map(circuit_avg).fillna(y_train.mean())
 baseline_mae = mean_absolute_error(y_test, baseline_pred)
+
+# Harder baseline: average for that circuit and tyre compound
+cc_avg = y_train.groupby([x_train['Location'], x_train['Compound']]).mean()
+cc_pred = pd.Series(cc_avg.reindex(pd.MultiIndex.from_frame(x_test[['Location', 'Compound']])).values, index=x_test.index)
+cc_pred = cc_pred.fillna(baseline_pred)
+cc_mae = mean_absolute_error(y_test, cc_pred)
 
 results = x_test.reset_index(drop=True).copy()
 
@@ -112,28 +144,12 @@ print("MAE:", mae)
 print("RMSE:", rmse)
 print("Baseline MAE (circuit average):", baseline_mae)
 print("Improvement over baseline: {:.0%}".format(1 - mae / baseline_mae))
+print("Baseline MAE (circuit + compound):", cc_mae)
+print("Improvement over circuit + compound baseline: {:.0%}".format(1 - mae / cc_mae))
 print(results.head(20))
 print("Training rows:", len(x_train))
 print("Testing rows:", len(x_test))
 #print(clean_laps['Season'].unique())'''
-
-# Plot one driver's race: actual vs predicted lap times
-test_laps = clean_laps[clean_laps['Season'] == 2024].copy()
-test_laps['Predicted'] = pred
-race = test_laps[(test_laps['EventName'] == 'Bahrain Grand Prix') & (test_laps['Driver'] == 'VER')]
-
-fig, ax = plt.subplots(figsize=(9, 4.5))
-ax.plot(race['LapNumber'], race['LapTimeSeconds'], 'o', label='Actual', color='#1f4e9c')
-ax.plot(race['LapNumber'], race['Predicted'], '-', label='Predicted', color='#e8590c', linewidth=2)
-ax.set_title('2024 Bahrain GP – Verstappen: actual vs predicted lap times')
-ax.set_xlabel('Lap')
-ax.set_ylabel('Lap time (s)')
-ax.legend()
-ax.grid(alpha=0.3)
-fig.tight_layout()
-images_dir = os.path.join(PROJECT_ROOT, 'images')
-os.makedirs(images_dir, exist_ok=True)
-fig.savefig(os.path.join(images_dir, 'bahrain_2024_ver.png'), dpi=150)
 
 
 
