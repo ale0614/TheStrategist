@@ -21,9 +21,7 @@ clean_laps = pd.read_csv(os.path.join(PROJECT_ROOT, 'data', 'cleaned', 'all_laps
 print("Laps before weather filter:", len(clean_laps))
 clean_laps = weather_situations(clean_laps)
 print(clean_laps.groupby(['Season', 'EventName'])['RaceWeather'].first().value_counts())
-print(clean_laps[clean_laps['RaceWeather'] != 'DRY']
-    .groupby(['Season', 'EventName'])['IsWetLap'].mean()
-    .sort_values(ascending=False).round(2))
+print(clean_laps[clean_laps['RaceWeather'] != 'DRY'].groupby(['Season', 'EventName'])['IsWetLap'].mean().sort_values(ascending=False).round(2))
 
 #clean_laps = clean_laps[clean_laps['RaceWeather'] != 'WET']   # drop wet races
 #clean_laps = clean_laps[~clean_laps['IsWetLap']]              # drop wet laps from MIXED races
@@ -33,6 +31,7 @@ print("Laps after weather filter:", len(clean_laps))
 
 clean_laps['DriverRaceMedian']= clean_laps.groupby(['Season','EventName', 'Driver'])['LapTimeSeconds'].transform('median')
 clean_laps['RelativeLapTime'] = clean_laps['LapTimeSeconds'] - clean_laps['DriverRaceMedian']
+
 
 X=clean_laps[['TyreLife', 'LapNumber', 'Stint', 'Compound', 'Driver', 'Location']]
 Y=clean_laps['RelativeLapTime']
@@ -86,41 +85,7 @@ results['Error'] = abs(results['Actual'] - results['Predicted'])
 train_circuits = set(x_train['Location'].unique())
 test_circuits = set(x_test['Location'].unique())
 
-# Average error without Shanghai
-#mae_known = known_circuits['Error'].mean()
 
-'''unseen_circuits = test_circuits - train_circuits
-
-print("Circuits not seen during training:")
-print(unseen_circuits)'''
-'''                                                                                    TESTING SHANGAI ERROR
-# Results for circuits the model has seen before
-known_circuits = results[results['Location'] != 'Shanghai']
-
-
-
-# Average error for Shanghai only
-shanghai = results[results['Location'] == 'Shanghai']
-mae_shanghai = shanghai['Error'].mean()
-
-results['SignedError']=results['Predicted']-results['Actual']
-shanghai = results[results['Location'] == 'Shanghai']
-
-# Display averages
-print("\nSHANGHAI AVERAGES:")
-print(shanghai[['Actual', 'Predicted', 'SignedError']].mean())
-
-print("Shanghai overpredictions:",
-    (shanghai['SignedError'] > 0).sum())
-
-print("Shanghai underpredictions:",
-    (shanghai['SignedError'] < 0).sum())
-
-
-print("Overall MAE:", mae)
-print("MAE without Shanghai:", mae_known)
-print("Shanghai MAE:", mae_shanghai)
-print("Shanghai laps:", len(shanghai))'''
 
 print("\nWORST 20 PREDICTIONS:")
 print(

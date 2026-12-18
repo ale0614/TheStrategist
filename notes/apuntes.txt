@@ -1,0 +1,289 @@
+=====================================================================
+  APUNTES - F1 RACE STRATEGIST
+  Ultima actualizacion: 18 de diciembre de 2026
+=====================================================================
+
+
+---------------------------------------------------------------------
+PARTE 1: EN QUE ESTABAMOS
+---------------------------------------------------------------------
+
+FASE DEL PROYECTO
+  Fase 1 (prediccion de tiempo de vuelta), ultimo paso:
+  "mejorar la precision con mas variables".
+
+  [x] Recolectar y limpiar datos (2022-2024)
+  [x] Filtrar interrupciones: bandera roja y lluvia
+  [x] Entrenar y evaluar el modelo
+  [ ] Mejorar la precision con mas variables  <-- AQUI
+
+RAMA ACTUAL: track-temp-feature
+  (la rama Ale ya se fusiono a main con el pull request #1 y se borro)
+
+
+LO QUE YA ESTA HECHO (pull request #1, ya en main)
+  - pull_data.py: descarga el clima de cada vuelta.
+  - race_events.py: weather_situations() marca cada vuelta como
+    mojada (IsWetLap) y cada carrera como DRY / MIXED / WET
+    (RaceWeather).
+      IsWetLap = llovia (Rainfall) O llevaba llantas INTERMEDIATE/WET
+      DRY   = 0% de vueltas mojadas
+      MIXED = menos de 30%
+      WET   = 30% o mas
+  - GradientBoosting.py: entrena solo con carreras DRY y predice el
+    tiempo relativo a la mediana del piloto en esa carrera.
+
+  Resultados del filtro de clima (prueba con 2024):
+    Sin filtro                     MAE 1.29 s   13% peor que el promedio
+    Quitar vueltas mojadas         MAE 0.81 s    3% mejor
+    Quitar carreras WET + vueltas  MAE 0.85 s    3% peor
+    Solo carreras DRY              MAE 0.59 s   28% mejor   <-- la que quedo
+
+  Por que solo DRY: en Monaco 2023 empezo a llover y los pilotos
+  siguieron unas vueltas con slicks (4-12 s mas lentos). Esas vueltas
+  no se marcaban como mojadas y el modelo aprendio "llanta vieja en
+  Monaco = +8 s".
+
+
+LO QUE ESTAS PROBANDO AHORA: TrackTemp
+  Cambio (sin commit todavia) en GradientBoosting.py:
+    X = [..., 'TrackTemp']
+    numerical = [..., 'TrackTemp']
+
+  Resultado: EMPEORO un poco
+    Sin TrackTemp   MAE 0.59 s   28% mejor que el promedio
+    Con TrackTemp   MAE 0.60 s   26% mejor
+
+  Por que:
+    - La temperatura cambia mucho entre carreras (~8.6 C) pero poco
+      dentro de una carrera (~1.3 C).
+    - El objetivo (tiempo relativo a la mediana de la carrera) ya
+      descuenta las diferencias entre carreras.
+    - Con grados absolutos, el modelo usa la temperatura para
+      "reconocer" carreras. Ejemplo: Bahrain 2024 estuvo a 22-24 C
+      y en el entrenamiento Bahrain siempre estuvo a 26-31 C, asi
+      que el error de Sakhir subio de 0.42 a 0.51 s.
+
+  SIGUIENTE PASO: probar el CAMBIO de temperatura en vez del valor.
+  Despues de la linea de RelativeLapTime, agregar:
+
+    clean_laps['RaceTrackTemp'] = clean_laps.groupby(['Season', 'EventName'])['TrackTemp'].transform('median')
+    clean_laps['TrackTempDelta'] = clean_laps['TrackTemp'] - clean_laps['RaceTrackTemp']
+
+  Y cambiar 'TrackTemp' por 'TrackTempDelta' en X y en numerical.
+
+  - Si mejora sobre 28%: commit, push y pull request.
+  - Si no mejora: la temperatura no aporta con este objetivo.
+    Quitarla, anotarlo en el pull request y pasar a 2025.
+
+
+PENDIENTES (en orden)
+  1. Probar TrackTempDelta (arriba).
+  2. Descargar la temporada 2025 y entrenar con 2022-2024 y probar
+     con 2025. Mismo reglamento que 2022-2024. NO usar antes de 2022
+     ni 2026 (reglamentos distintos).
+     Ojo: desde oct 2026 el archivo de F1 pide login para algunos
+     datos. Probar primero con una sola carrera.
+  3. Arreglar el objetivo: DriverRaceMedian usa la mediana de la
+     misma carrera, que solo se conoce cuando termina. Hay que
+     cambiarla por algo conocido antes (tiempo de clasificacion,
+     o la mediana del año anterior en ese circuito). Necesario
+     antes de la Fase 2.
+  4. Validacion cruzada por temporada (GroupKFold con Season).
+  5. Actualizar el README: todavia dice "MAE 2.78 s", que era con el
+     tiempo absoluto.
+  6. Opcional: contar como DRY las carreras con menos de 5% de
+     vueltas mojadas (recupera España 2024).
+
+LIMITACIONES CONOCIDAS
+  - Solo predice carreras secas. Las mojadas siguen en el CSV para
+    la Fase 3.
+  - Monaco e Imola no tienen datos de entrenamiento (llovio en
+    2022 y 2023). Se arregla con 2025.
+  - Monaco 2024 es un caso raro: llantas de 78 vueltas, y en el
+    entrenamiento nunca hay mas de 70. El modelo no puede predecir
+    fuera de lo que vio.
+
+IDEA PARA LA FASE 3 (lluvia)
+  No entrenar otro modelo. Medir cuanto mas lento es cada
+  situacion comparado con el ritmo seco:
+    wet_ratio = tiempo mojado / ritmo seco del piloto
+  (intermedias ~1.10-1.15, lluvia ~1.15-1.25; sacar los reales de
+  los datos). Sirve para decidir cuando cambiar de slicks a
+  intermedias.
+
+
+---------------------------------------------------------------------
+PARTE 2: COMO TRABAJAR CON GIT
+---------------------------------------------------------------------
+
+Una rama por tarea, con un nombre que diga que es:
+
+  git checkout main
+  git pull                          <- revisar que diga "Fast-forward"
+                                       o "Already up to date"
+  git checkout -b nombre-de-tarea
+  ... trabajar, probar ...
+  git add .
+  git commit -m "Que hiciste"
+  git push --set-upstream origin nombre-de-tarea
+
+Luego en GitHub: pull request -> merge -> borrar la rama.
+
+Pull request: Summary, Changes, Results, Known limitations,
+Next steps. Usar "- " delante de cada punto de una lista, si no
+GitHub junta las lineas.
+
+Correr el modelo (en cmd, con el .venv activado):
+  python src\models\GradientBoosting.py
+
+
+---------------------------------------------------------------------
+PARTE 3: PANDAS QUE NECESITAS PARA ESTE PROYECTO
+---------------------------------------------------------------------
+
+Ejemplo de tabla para todo lo de abajo:
+
+     Driver  EventName  LapNumber  LapTimeSeconds
+  0  VER     Bahrain    2          95.0
+  1  HAM     Bahrain    2          95.8
+  2  VER     Bahrain    3          95.2
+  3  HAM     Bahrain    3          96.0
+  4  VER     Monaco     2          75.1
+
+
+1. LEER Y MIRAR LOS DATOS
+
+  laps = pd.read_csv('file.csv')       # cargar una tabla
+  laps.head(10)                        # primeras 10 filas
+  laps.columns                         # nombres de las columnas
+  len(laps)                            # numero de filas
+  laps['Compound'].value_counts()      # cuantas de cada valor
+  laps['TrackTemp'].describe()         # minimo, maximo, promedio...
+
+
+2. ELEGIR COLUMNAS
+
+  laps['Driver']                       # una columna
+  laps[['Driver', 'LapNumber']]        # varias (doble corchete [[ ]])
+
+
+3. FILTRAR FILAS (lo mas importante)
+
+  laps[laps['Season'] == 2024]                         # igual a
+  laps[laps['TyreLife'] > 30]                          # mayor que
+  laps[laps['Compound'].isin(['SOFT', 'MEDIUM'])]      # esta en una lista
+  laps[~laps['IsWetLap']]                              # NO (~ invierte True/False)
+  laps[(laps['Season'] == 2024) & (laps['Driver'] == 'VER')]
+                                                       # Y: &   O: |
+
+  Con & y |, cada condicion va entre PARENTESIS, si no da error.
+
+
+4. CREAR COLUMNAS NUEVAS
+
+  laps['LapTimeSeconds'] = laps['LapTime'].dt.total_seconds()
+  laps['RelativeLapTime'] = laps['LapTimeSeconds'] - laps['DriverRaceMedian']
+
+  Se calcula fila por fila sin escribir un loop.
+
+
+5. CAMBIAR VALORES QUE CUMPLEN UNA CONDICION
+
+  laps.loc[laps['TrackTemp'] == 0, 'TrackTemp'] = pd.NA
+  #        que filas                que columna  valor nuevo
+
+
+6. VALORES VACIOS
+
+  laps.isna().sum()                    # cuantos vacios por columna
+  laps.dropna(subset=['TrackTemp'])    # quitar filas con TrackTemp vacio
+
+
+7. ORDENAR: sort_values
+
+  laps.sort_values('LapTimeSeconds')                   # menor a mayor
+  laps.sort_values('Error', ascending=False)           # mayor a menor
+  laps.sort_values(['Driver', 'LapNumber'])            # por piloto, luego por vuelta
+
+
+8. AGRUPAR: groupby
+
+  Junta las filas que comparten un valor y calcula algo por grupo.
+
+  laps.groupby('Driver')['LapTimeSeconds'].mean()
+
+    1. groupby('Driver')       -> un grupo para VER, otro para HAM
+    2. ['LapTimeSeconds']      -> de cada grupo, esa columna
+    3. .mean()                 -> el promedio de cada grupo
+
+    Resultado (UNA FILA POR GRUPO):
+      HAM    95.90
+      VER    88.43
+
+  Con varias columnas agrupa por la combinacion:
+    groupby(['Season', 'EventName'])   -> un grupo por carrera
+    (Season hace falta: si no, Canada 2022, 2023 y 2024 se mezclan)
+
+
+9. TRANSFORM: el resultado del grupo en CADA fila
+
+  laps['DriverAvg'] = laps.groupby('Driver')['LapTimeSeconds'].transform('mean')
+
+     Driver  LapTimeSeconds  DriverAvg
+  0  VER     95.0            88.43
+  1  HAM     95.8            95.90
+  2  VER     95.2            88.43
+  3  HAM     96.0            95.90
+  4  VER     75.1            88.43
+
+  .mean()               -> una fila por grupo (para VER un resumen)
+  .transform('mean')    -> mismo tamaño que la tabla (para crear una
+                           columna nueva)
+
+  Truco: el promedio de True/False da la fraccion de True,
+  porque True = 1 y False = 0. Asi sale wet_share:
+    laps.groupby(['Season','EventName'])['IsWetLap'].transform('mean')
+
+
+10. APLICAR TU PROPIA FUNCION: apply
+
+  def classify_race_weather(wet_share):
+      if wet_share == 0:
+          return 'DRY'
+      ...
+
+  laps['RaceWeather'] = wet_share.apply(classify_race_weather)
+
+  Para cuando la logica necesita if. Un if normal no funciona
+  directo sobre una columna entera: decide sobre UN valor a la vez.
+
+
+11. JUNTAR TABLAS
+
+  pd.concat([tabla_2022, tabla_2023, tabla_2024])   # una debajo de otra
+
+
+DONDE LOS USAS EN EL PROYECTO
+  groupby([...Driver])['LapTimeSeconds'].transform('median')
+      -> DriverRaceMedian
+  groupby(['Season','EventName'])['IsWetLap'].transform('mean')
+      -> wet_share
+  results.groupby('Location')['Error'].mean()
+      -> error por circuito
+  results.sort_values('Error', ascending=False).head(20)
+      -> las 20 peores predicciones
+
+
+LO QUE PUEDES IGNORAR POR AHORA
+  merge, pivot_table, melt, MultiIndex, resample.
+
+
+COMO PRACTICAR
+  python
+  >>> import pandas as pd
+  >>> laps = pd.read_csv('data/cleaned/all_laps_2022_2023_2024.csv')
+  >>> laps[laps['Driver'] == 'VER'].groupby('Compound')['LapTimeSeconds'].median()
+
+  Hazte preguntas sobre tus propios datos: "que piloto gasta menos
+  las llantas duras?", "en que circuito hace mas calor?".
