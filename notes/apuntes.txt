@@ -1,0 +1,140 @@
+
+  Notes
+  January 18
+
+Una rama por tarea, con un nombre que diga que es:
+
+  git checkout main
+  git pull                          <- revisar que diga "Fast-forward"
+                                       o "Already up to date"
+  git checkout -b nombre-de-tarea
+  ... trabajar, probar ...
+  git add .
+  git commit -m "Que hiciste"
+  git push --set-upstream origin nombre-de-tarea
+
+Luego en GitHub: pull request -> merge -> borrar la rama.
+
+Pull request: Summary, Changes, Results, Known limitations,
+Next steps. Usar "- " delante de cada punto de una lista, si no
+GitHub junta las lineas.
+
+Correr el modelo (en cmd, con el .venv activado):
+  python src\models\GradientBoosting.py
+
+
+---------------------------------------------------------------------
+PARTE 3: PANDAS QUE NECESITAS PARA ESTE PROYECTO
+---------------------------------------------------------------------
+
+Ejemplo de tabla para todo lo de abajo:
+
+     Driver  EventName  LapNumber  LapTimeSeconds
+  0  VER     Bahrain    2          95.0
+  1  HAM     Bahrain    2          95.8
+  2  VER     Bahrain    3          95.2
+  3  HAM     Bahrain    3          96.0
+  4  VER     Monaco     2          75.1
+
+
+1.Limit data
+
+  laps = pd.read_csv('file.csv')       # get table
+  laps.head(10)                        # get first 10 lines
+  laps.columns                         # name columns
+  len(laps)                            # number rows
+  laps['Compound'].value_counts()      # count values
+  laps['TrackTemp'].describe()         # minimo, maximo, promedio
+
+
+2. Columns
+
+  laps['Driver']
+  laps[['Driver', 'LapNumber']]        # more than one
+
+3. Filter some notes
+
+  laps[laps['Season'] == 2024]                         # season
+  laps[laps['TyreLife'] > 30]                          # checks
+  laps[laps['Compound'].isin(['SOFT', 'MEDIUM'])]      # in the list
+  laps[~laps['IsWetLap']]                              # Opposite if true is false
+  laps[(laps['Season'] == 2024) & (laps['Driver'] == 'VER')]
+
+
+4. New columns
+
+  laps['LapTimeSeconds'] = laps['LapTime'].dt.total_seconds()
+  laps['RelativeLapTime'] = laps['LapTimeSeconds'] - laps['DriverRaceMedian']
+
+  Se calcula fila por fila sin escribir un loop.
+
+
+5. CAMBIAR VALORES QUE CUMPLEN UNA CONDICION
+
+  laps.loc[laps['TrackTemp'] == 0, 'TrackTemp'] = pd.NA
+  #        rows                       column     new value
+
+
+6. VALORES VACIOS
+
+  laps.isna().sum()                    # how many not filled in column
+  laps.dropna(subset=['TrackTemp'])    # take off rows with value not filled
+
+
+7. sort_values
+
+  laps.sort_values('LapTimeSeconds')                   # lower to bigger
+  laps.sort_values('Error', ascending=False)           # bigger to lower
+  laps.sort_values(['Driver', 'LapNumber'])            # for driver then lap
+
+
+8. groupby
+
+  rows have this same value compare the column like sql
+
+  laps.groupby('Driver')['LapTimeSeconds'].mean()
+
+    1. groupby('Driver')       -> un grupo para VER, otro para HAM
+    2. ['LapTimeSeconds']      -> de cada grupo, esa columna
+    3. .mean()                 -> el promedio de cada grupo
+
+    Result
+      HAM    95.90
+      VER    88.43
+
+  Con varias columnas agrupa por la combinacion:
+    groupby(['Season', 'EventName'])   -> un grupo por carrera
+    (Season hace falta: si no, Canada 2022, 2023 y 2024 se mezclan)
+
+
+9. TRANSFORM
+
+  laps['DriverAvg'] = laps.groupby('Driver')['LapTimeSeconds'].transform('mean')
+
+     Driver  LapTimeSeconds  DriverAvg
+  0  VER     95.0            88.43
+  1  HAM     95.8            95.90
+  2  VER     95.2            88.43
+  3  HAM     96.0            95.90
+  4  VER     75.1            88.43
+
+  .mean()               -> una fila por grupo (para VER un resumen)
+  .transform('mean')    -> mismo tamaño que la tabla (para crear una
+                           columna nueva)
+
+  Truco: el promedio de True/False da la fraccion de True,
+  porque True = 1 y False = 0. Asi sale wet_share:
+    laps.groupby(['Season','EventName'])['IsWetLap'].transform('mean')
+
+  
+  
+  laps['RaceWeather'] = wet_share.apply(classify_race_weather)
+
+  Para cuando la logica necesita if. Un if normal no funciona
+  directo sobre una columna entera: decide sobre UN valor a la vez.
+
+
+11. tables together
+
+  pd.concat([tabla_2022, tabla_2023, tabla_2024])
+
