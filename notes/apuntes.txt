@@ -1,6 +1,11 @@
 
   Notes
   January 18
+PROBLEMS TO SOLVE
+Safety car
+Penalization
+Startegy in general, going slower, other cars performing
+
 
 Una rama por tarea, con un nombre que diga que es:
 
@@ -23,9 +28,9 @@ Correr el modelo (en cmd, con el .venv activado):
   python src\models\GradientBoosting.py
 
 
----------------------------------------------------------------------
-PARTE 3: PANDAS QUE NECESITAS PARA ESTE PROYECTO
----------------------------------------------------------------------
+
+PANDAS USED
+
 
 Ejemplo de tabla para todo lo de abajo:
 
@@ -138,3 +143,11 @@ Ejemplo de tabla para todo lo de abajo:
 
   pd.concat([tabla_2022, tabla_2023, tabla_2024])
 
+
+##Código	Significado
+1	Bandera verde
+2	Bandera amarilla
+4	Safety car
+5	Bandera roja
+6	Virtual safety car
+7	Termina el virtual safety car
