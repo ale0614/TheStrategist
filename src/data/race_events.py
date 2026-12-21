@@ -41,14 +41,15 @@ def flag_red_flag_laps(laps, track_status, n_laps=2):
 
     return laps
 
-def classify_race_weather(wet_share, wet_threshold=0.3):
-    if wet_share==0:
+def classify_race_weather(wet_share, dry_threshold=0.05, wet_threshold=0.3):
+    #includes also the less wet races
+    if wet_share< dry_threshold:
         return 'DRY'
     elif wet_share<wet_threshold:
         return 'MIXED'
     else:
         return 'WET'
-    
+      
 def weather_situations(laps):
     laps=laps.copy()
     laps['IsWetLap']= laps['Rainfall']  | laps['Compound'].isin(['INTERMEDIATE', 'WET'])

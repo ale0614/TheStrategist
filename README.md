@@ -84,3 +84,8 @@ python src/models/GradientBoosting.py   # train and evaluate the model
 - Develop an interface for selecting drivers, circuits, and race conditions.
 - Visualize predicted lap times, stint performance, and strategy comparisons.
 - Allow users to experiment with different strategies and view simulated outcomes.
+
+##Observations
+Train MAE 0.47 s vs. validation 0.58 s: a small gap, so the model is not overfitting.
+
+#The project is using median to calculate the effect of tyres and fuel in each lap
