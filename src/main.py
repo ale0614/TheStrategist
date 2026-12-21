@@ -5,7 +5,7 @@ import os
 
 
 def main():
-    seasons=[2022, 2023, 2024]
+    seasons=[2022, 2023, 2024, 2025]
     
     all_clean_laps=[]
     total_raw_rows = 0
@@ -33,7 +33,7 @@ def main():
     #not be callign each time the laps
     output_dir = os.path.join(PROJECT_ROOT, 'data', 'cleaned')
     os.makedirs(output_dir, exist_ok=True)
-    final_data.to_csv(os.path.join(output_dir, 'all_laps_2022_2023_2024.csv'), index=False)
+    final_data.to_csv(os.path.join(output_dir, 'all_laps_2022_2023_2024_2025.csv'), index=False)
     print("FINAL SUMMARY")
     print("Total raw rows:", total_raw_rows)
     print("Total cleaned rows:", total_clean_rows)

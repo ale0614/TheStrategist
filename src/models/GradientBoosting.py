@@ -16,7 +16,7 @@ from data.race_events import weather_situations
 
 
 
-clean_laps = pd.read_csv(os.path.join(PROJECT_ROOT, 'data', 'cleaned', 'all_laps_2022_2023_2024.csv'))
+clean_laps = pd.read_csv(os.path.join(PROJECT_ROOT, 'data', 'cleaned', 'all_laps_2022_2023_2024_2025.csv'))
 
 print("Laps before weather filter:", len(clean_laps))
 clean_laps = weather_situations(clean_laps)
@@ -37,10 +37,10 @@ X=clean_laps[['TyreLife', 'LapNumber', 'Stint', 'Compound', 'Driver', 'Location'
 Y=clean_laps['RelativeLapTime']
 
 
-x_train = X[clean_laps['Season'] != 2024]
-x_test  = X[clean_laps['Season'] == 2024]
-y_train = Y[clean_laps['Season'] != 2024]
-y_test  = Y[clean_laps['Season'] == 2024]
+x_train = X[clean_laps['Season'] < 2025]
+x_test  = X[clean_laps['Season'] == 2025]
+y_train = Y[clean_laps['Season'] < 2025]
+y_test  = Y[clean_laps['Season'] == 2025]
 #Tranform the ones that have words instead of numbers
 #USE OneHotencoder
 categorical=['Driver', 'Compound', 'Location']
