@@ -38,7 +38,6 @@ def plot_degradation(location='Sakhir', driver='VER', lap=30):
         })
         pred = model.predict(preprocessor.transform(laps))
         ax.plot(ages, pred, color=color, linewidth=2, label=compound.title())
-        ax.text(ages[-1] + 0.5, pred[-1], compound.title(), color=TEXT, va='center')
 
     style_axes(ax, f'Predicted tyre degradation — {location}','Tyre age (laps)', 'Lap time vs. typical lap (s)')
     ax.legend(frameon=False, loc='upper left')
