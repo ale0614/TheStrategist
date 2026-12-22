@@ -73,7 +73,7 @@ x_train_encoded = preprocessor.fit_transform(x_fit)
 x_test_encoded = preprocessor.transform(x_eval)
 
 
-model=GradientBoostingRegressor(max_depth=5)
+model=GradientBoostingRegressor(max_depth=3)
 model.fit(x_train_encoded, y_fit)
 pred=model.predict(x_test_encoded) #answer
 
