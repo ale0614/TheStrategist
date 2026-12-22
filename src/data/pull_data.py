@@ -31,6 +31,7 @@ def pull_data(season):
             laps['EventName'] = race['EventName']
             laps['RoundNumber'] = race['RoundNumber']
             laps['Location'] = race['Location']
+            laps['Total_Laps']=session.total_laps
             race_laps.append(laps)
             print(f"{season} {race['EventName']}")
 

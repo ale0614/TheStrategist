@@ -6,6 +6,7 @@ from sklearn.preprocessing import OneHotEncoder
 from sklearn.ensemble import GradientBoostingRegressor
 from sklearn.metrics import mean_absolute_error, mean_squared_error
 from sklearn.compose import ColumnTransformer
+
 RUN=False
 pd.set_option('display.max_columns', None)
 pd.set_option('display.width', 200)
@@ -13,6 +14,8 @@ pd.set_option('display.width', 200)
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.join(PROJECT_ROOT, 'src'))
 from data.race_events import weather_situations
+from data.fuel import gasoline_equation
+
 clean_laps = pd.read_csv(os.path.join(PROJECT_ROOT, 'data', 'cleaned', 'all_laps_2022_2023_2024_2025.csv'))
 
 #Just cleaned laps
@@ -21,15 +24,15 @@ clean_laps = weather_situations(clean_laps)
 print(clean_laps.groupby(['Season', 'EventName'])['RaceWeather'].first().value_counts())
 print(clean_laps[clean_laps['RaceWeather'] != 'DRY'].groupby(['Season', 'EventName'])['IsWetLap'].mean().sort_values(ascending=False).round(2))
 
-
+clean_laps['FuelCorrectedTime']=gasoline_equation(clean_laps)
 #clean_laps = clean_laps[clean_laps['RaceWeather'] != 'WET']   # drop wet races
 #clean_laps = clean_laps[~clean_laps['IsWetLap']]              # drop wet laps from MIXED races
 clean_laps = clean_laps[clean_laps['RaceWeather'] == 'DRY']
 clean_laps = clean_laps[~clean_laps['IsWetLap']]   # keep only dry laps
 print("Laps after weather filter:", len(clean_laps))
 
-clean_laps['DriverRaceMedian']= clean_laps.groupby(['Season','EventName', 'Driver'])['LapTimeSeconds'].transform('median')
-clean_laps['RelativeLapTime'] = clean_laps['LapTimeSeconds'] - clean_laps['DriverRaceMedian']
+clean_laps['DriverRaceMedian']= clean_laps.groupby(['Season','EventName', 'Driver'])['FuelCorrectedTime'].transform('median')
+clean_laps['RelativeLapTime'] = clean_laps['FuelCorrectedTime'] - clean_laps['DriverRaceMedian']
 
 
 X=clean_laps[['TyreLife', 'LapNumber', 'Stint', 'Compound', 'Driver', 'Location']]
@@ -70,7 +73,7 @@ x_train_encoded = preprocessor.fit_transform(x_fit)
 x_test_encoded = preprocessor.transform(x_eval)
 
 
-model=GradientBoostingRegressor()
+model=GradientBoostingRegressor(max_depth=5)
 model.fit(x_train_encoded, y_fit)
 pred=model.predict(x_test_encoded) #answer
 

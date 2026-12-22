@@ -49,7 +49,8 @@ def classify_race_weather(wet_share, dry_threshold=0.05, wet_threshold=0.3):
         return 'MIXED'
     else:
         return 'WET'
-      
+
+
 def weather_situations(laps):
     laps=laps.copy()
     laps['IsWetLap']= laps['Rainfall']  | laps['Compound'].isin(['INTERMEDIATE', 'WET'])
